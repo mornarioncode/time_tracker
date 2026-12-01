@@ -12,6 +12,7 @@ Flutter en estos tests.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import flet as ft
 
@@ -22,10 +23,12 @@ from ui.pages.inicio import construir_vista_inicio
 from ui.pages.sesion import construir_vista_sesion
 from tests.ui_util import (
     al_pulsar,
+    ancho_columna_de,
     boton,
     campos_texto,
     controles,
     etiquetas_botones,
+    filas,
     iconos_con_tooltip,
     textos,
     valor,
@@ -308,3 +311,99 @@ def test_vista_sesion_varios_intervalos_separados_con_dividers():
     assert "00:02:00" in visibles
     # las filas de intervalo van separadas por un Divider
     assert sum(1 for c in controles(vista) if isinstance(c, ft.Divider)) >= 1
+
+
+# ------------------------------------------------- Fase 5: ancho adaptativo
+
+_MOVIL = SimpleNamespace(width=360)   # móvil: 360 - 24 = 336 px de columna
+
+_RESUMENES = [
+    ResumenSesion(
+        id=1, nombre="Semana 48", fecha="19 nov 2026", estado="Abierta",
+        duracion="5 min", intervalos=1, abierta=True,
+    ),
+    ResumenSesion(
+        id=2, nombre="Semana 47", fecha="12 nov 2026", estado="Cerrada",
+        duracion="1 h 23 min", intervalos=3, abierta=False,
+    ),
+]
+
+
+def _portada(page=None) -> ft.View:
+    return construir_vista_inicio(
+        _RESUMENES,
+        on_crear=_no_op,
+        on_abrir=_no_op,
+        on_eliminar=_no_op,
+        on_informes=_no_op,
+        page=page,
+    )
+
+
+def test_vista_inicio_con_page_movil_adapta_la_columna_a_336():
+    assert ancho_columna_de(_portada(_MOVIL)) == 336
+
+
+def test_vista_inicio_sin_page_conserva_los_740_de_escritorio():
+    """`page=None` → árbol de siempre (740 px), sin cambio visual."""
+    assert ancho_columna_de(_portada()) == 740
+    assert ancho_columna_de(_portada(SimpleNamespace(width=None))) == 740
+    # el contenido visible no depende del ancho de la columna
+    assert textos(_portada(_MOVIL)) == textos(_portada())
+
+
+def _sesion(page=None, **datos) -> ft.View:
+    sesion, kwargs = _datos_sesion(abierta=True, tareas=[
+        Task(id=5, name="Correo", created_at=T0)
+    ], **datos)
+    return construir_vista_sesion(sesion, **{**kwargs, "page": page})
+
+
+def test_vista_sesion_con_page_movil_adapta_la_columna_a_336():
+    assert ancho_columna_de(_sesion(_MOVIL)) == 336
+    assert ancho_columna_de(_sesion()) == 740
+
+
+def test_vista_sesion_acciones_en_movil_con_wrap_sin_scroll():
+    """La fila de botones de acción va con `wrap` (dos líneas en 336 px)."""
+    vista = _sesion(_MOVIL)
+    acciones = next(
+        f for f in filas(vista)
+        if any(
+            isinstance(h, ft.FilledButton)
+            and valor(h, "content") == "Terminar sesión"
+            for h in (valor(f, "controls") or [])
+        )
+    )
+    assert valor(acciones, "wrap") is True
+    assert not valor(acciones, "scroll")
+    # sin expand en los hijos de una fila con wrap
+    for hijo in valor(acciones, "controls") or []:
+        assert not valor(hijo, "expand")
+
+
+def test_ninguna_fila_de_inicio_o_sesion_mezcla_wrap_scroll_ni_expand():
+    """Regla Fase 5: `wrap` y `scroll` jamás juntos; las filas con wrap/scroll
+    nunca llevan hijos `expand` (una fila no puede crecer)."""
+    vistas = [
+        _portada(),
+        _portada(_MOVIL),
+        _sesion(),                       # abierta, con fila de acciones wrap
+        _sesion(_MOVIL),
+        _sesion(entrada=TimeEntry(
+            id=9, task_id=5, session_id=1, started_at=T0
+        )),
+        _sesion(entrada=None, intervalos=[TimeEntry(
+            id=9, task_id=5, session_id=1,
+            started_at=T0, ended_at=T0 + timedelta(minutes=1),
+        )]),
+    ]
+    for vista in vistas:
+        for fila in filas(vista):
+            wrap, scroll = valor(fila, "wrap"), valor(fila, "scroll")
+            assert not (wrap and scroll), "wrap + scroll en la misma fila"
+            if wrap or scroll:
+                for hijo in valor(fila, "controls") or []:
+                    assert not valor(hijo, "expand"), (
+                        f"fila con wrap/scroll con hijo expand: {hijo}"
+                    )

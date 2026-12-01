@@ -21,6 +21,7 @@ def construir_vista_inicio(
     on_abrir: Callable[[int], None],
     on_eliminar: Callable[[int, str], None],
     on_informes: Callable[[], None] | None = None,
+    page: ft.Page | None = None,
 ) -> ft.View:
     """`View` de la portada.
 
@@ -30,6 +31,9 @@ def construir_vista_inicio(
     - Listado de sesiones: nombre, fecha, duración total y estado. La fila
       completa abre la sesión (de solo lectura si está cerrada); el botón de
       papelera elimina **con confirmación**.
+
+    `page` (opcional) alimenta el ancho adaptativo de la columna (riesgo 4,
+    Fase 5): sin ella la anchura es la fija de escritorio (740 px).
     """
     campo = ft.TextField(
         label="Nombre de la sesión",
@@ -151,4 +155,4 @@ def construir_vista_inicio(
         )
 
     appbar = ft.AppBar(title=ft.Text("Time Tracker", weight=ft.FontWeight.BOLD))
-    return theme.vista(RUTA_INICIO, appbar, controles)
+    return theme.vista(RUTA_INICIO, appbar, controles, page=page)

@@ -19,7 +19,7 @@ Time Tracker es una aplicación de seguimiento de tiempo con un concepto muy sim
 
 - Interfaz **muy limpia**, estilo Material, sin fricción para el usuario.
 - **Persistencia** de sesiones, tareas e intervalos entre arranques (SQLite).
-- Plataformas: **Windows (prioritario)**, Android (Fase 5). iPhone/iPad **pospuesto / fuera del alcance actual** (ver §6 Fase 5 y §8, riesgo 2).
+- Plataformas: **Windows (prioritario)**, Android (Fase 5). iPhone/iPad **pospuesto: pendiente de Fase 6 (ruta gratuita CI + AltStore)** — ya **NO** es "fuera de alcance por no tener Mac" (decisión del usuario, 26/11/2026); sigue **sin ser prioridad frente a Android** (ver §6 Fase 5/6 y §8, riesgo 2).
 - Todo el código en **Python** (requisito explícito del usuario).
 
 **Fuera de alcance del MVP:** sincronización en la nube, multiusuario, colaboración, estimaciones/presupuestos, plugins, notificaciones de escritorio, modo offline multi-dispositivo.
@@ -61,7 +61,7 @@ Consecuencias:
 | Tests | `pytest` (+ `pytest-cov` opcional) |
 | Empaquetado Windows | `flet build windows` (prioritario) / PyInstaller (alternativa) |
 | Empaquetado Android | `flet build apk` |
-| Empaquetado iOS | `flet build ipa` — **requiere Mac o CI con runner macOS**; **fuera del alcance actual** (pospuesto) |
+| Empaquetado iOS | `flet build ipa` — **solo en macOS** → **GitHub Actions con runner macOS** + sideload con **AltStore/Sideloadly** (Apple ID gratuito); **pospuesto a la Fase 6** (ruta gratuita, 0 $) |
 | Gestión de dependencias | **`uv`** — **fijado** (decisión del usuario), con `pyproject.toml` |
 
 ### 3.2 Investigación técnica (comparativa resumida)
@@ -81,7 +81,7 @@ Comparativa realizada: **Flutter / Flet / BeeWare / Kivy / PySide6 / React Nativ
 
 - Debe **Flutter por debajo**, lo que implica un *cold start* mayor (más visible en móvil).
 - Ecosistema de extensiones más pequeño que Flutter/React.
-- **iOS: compilar requiere un Mac** (o CI con Mac, p. ej. GitHub Actions con `runs-on: macos-*`); al no haber Mac ni presupuesto de CI con macOS, **iPhone/iPad queda fuera del alcance actual** y se pospone (ver §6 Fase 5).
+- **iOS: compilar requiere un Mac** (o CI con Mac, p. ej. GitHub Actions con `runs-on: macos-*`); **no hay Mac** → la ruta elegida es **CI con runner macOS + sideload con AltStore/Sideloadly (Apple ID gratuito)**, **pospuesta a la Fase 6** (ver §6 Fase 6).
 - Móvil **menos probado que desktop**: se prioriza Windows primero, se validan Android/iOS después.
 - Posibles cambios de **licencia/estrategia** de la empresa detrás de Flet (Flet tiene modelo freemium en su SDK cloud; el uso local/CLI es open source hoy — verificar versión al fijar dependencias).
 
@@ -243,7 +243,7 @@ CREATE INDEX IF NOT EXISTS idx_entries_session  ON time_entries(session_id);
 
 ## 6. Funcionalidades por fases (roadmap)
 
-Cada fase termina en entregables verificables. No empezar una fase sin cerrar la anterior (salvo Fase 4/5, que pueden solaparse con Fase 3).
+Cada fase termina en entregables verificables. No empezar una fase sin cerrar la anterior (salvo Fase 4/5, que pueden solaparse con Fase 3). La **Fase 6 es opcional y pospuesta**: no bloquea el MVP ni el resto del roadmap.
 
 ### Fase 0 — Proyecto limpio
 
@@ -437,15 +437,107 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run flet build windows --yes --log-format
 
 **Pendiente manual (no bloqueante):** **prueba en máquina limpia sin Python** — queda a cargo del usuario; el resto de la fase está cerrado.
 
-### Fase 5 — Android (APK) — iOS fuera del alcance actual
+### Fase 5 — Android (APK) — iOS pospuesto (ver Fase 6) — **✅ Completada y verificada (01/12/2026)**
 
-**Objetivo:** móvil Android. **Solo después de validar Windows (Fases 0–4).**
+**Objetivo:** móvil Android. **Solo después de validar Windows (Fases 0–4).** — **✅ Completada y verificada (01/12/2026)**, con **UN entregable pendiente marcado**: el smoke en dispositivo/emulador. Decisiones y resultados de la fase en **§6.4**.
 
-- [ ] **Android:** `flet build apk` (requiere Android SDK + Java instalados); probar touch, cronómetro en background y permisos. Riesgo: cold start mayor por Flutter.
-- [ ] **iOS:** **pospuesto y explícitamente fuera del alcance actual** (decisión del usuario: no hay Mac ni presupuesto de CI con runner macOS). Requiere retomarlo solo cuando exista un Mac local o CI con `runs-on: macos-*`; hasta entonces no se planifican tareas, criterios ni entregables de iOS.
-- [ ] Adaptar layouts a pantallas pequeñas (la UI de Fase 2 se diseña ya responsive para minimizar rework).
+- [x] **Android:** `flet build apk` ejecutado con éxito y **verificado estáticamente** (comando exacto, artefacto, paquete, firma y verificaciones en **§6.4**). *Riesgo de cold start mayor por Flutter*: heredado de Flet/Flutter y **no medido aún en dispositivo real** (queda dentro del pendiente de smoke de abajo).
+- [ ] **⏳ Pendiente manual del usuario: smoke en dispositivo/emulador** — probar touch, cronómetro en background y permisos. **Decisión del usuario (01/12/2026): dejarlo pendiente** porque **no hay AVDs ni `adb devices`** disponibles y **crear un emulador de >1 GB no está aprobado**. El APK ya está construido y validado estáticamente; solo falta esta prueba manual. **NO bloquea** el cierre de la fase.
+- [x] **iOS:** **pospuesto — pendiente de la Fase 6** (ya **no** está "fuera de alcance por no tener Mac": decisión del usuario 26/11/2026 → ruta gratuita con CI + AltStore, ver Fase 6). **Sigue sin ser prioridad frente a Android**: esta Fase 5 es la que se ataca primero; iOS solo se retoma tras ella. *(Marcado como decisión cerrada de esta fase; la Fase 6 en sí **no** está hecha.)*
+- [x] Adaptar layouts a pantallas pequeñas — **compatibilidad móvil implementada** (riesgos 1, 2-B, 3 y 4 cerrados, ver **§6.4**): `base_almacenamiento()`, exportación CSV con hoja de compartir en móvil, guard de `page.window` con `es_movil()` y `ancho_columna()` responsive (**sin cambios visuales en Windows**: 1120 → 740 px).
 
-**Entregables:** APK instalable probado en dispositivo real. **iOS no es entregable** en este plan (quedó fuera del alcance actual).
+**Entregables:** APK generado y verificado estáticamente — `build/apk/time-tracker.apk` (~142 MB, 3 ABIs, §6.4). **Falta:** prueba en dispositivo/emulador (pendiente manual del usuario, arriba). **iOS no es entregable de esta fase** (pospuesto a la Fase 6, opcional).
+
+#### 6.4 Decisiones, gotchas y resultados de la Fase 5 (Android / APK) — **✅ completada y verificada (01/12/2026)**
+
+> Fuente: implementación de la Fase 5 verificada por el coordinador (01/12/2026). **Suite: 345 tests → ✅ 345 passed, 0 failed** (+36 nuevos de compat móvil); **cobertura 100 % por líneas Y por ramas** (`core`+`storage`+`ui`+`reports`, **1166 stmts, 276 ramas**). **Único pendiente:** smoke en dispositivo/emulador (decisión del usuario, ver checklist de Fase 5).
+
+**Comando de build exacto:**
+
+```bash
+PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run flet build apk --yes --log-format plain --exclude tests --exclude PLAN_DESARROLLO.md --exclude README.md
+```
+
+- **Gotcha: el target es `apk`** (no `android`).
+- **Gotcha UTF-8:** `PYTHONIOENCODING=utf-8` + `PYTHONUTF8=1` son obligatorios (mismo motivo que Fase 4, §6.3: `UnicodeEncodeError` de rich/emoji en la consola cp1252 de Windows).
+- **`--exclude`** aplica la decisión de Fase 4 de no empaquetar `tests/` ni los `.md` (§6.3).
+
+**Artefacto:**
+
+- **Ruta:** `build/apk/time-tracker.apk` (+ `.sha1`), **~142 MB**.
+- **3 ABIs:** `arm64-v8a`, `armeabi-v7a`, `x86_64`; **minSdk 24 / targetSdk 36**.
+- **Permisos:** solo `INTERNET` + `ACCESS_NETWORK_STATE`.
+- **Firma debug** — **decisión del usuario: uso personal, sin keystore release**.
+
+**Paquete:**
+
+- `org = "com.javie.timetracker"` en `[tool.flet]` de `pyproject.toml` → bundle id **`com.javie.timetracker.time_tracker`** (**decisión del usuario**). **Cambio de org = reinstalar** (Android no actualiza sobre la app anterior con otro `applicationId`).
+
+**Gotcha clave — `flet-cli` movido a `[dependency-groups]` (group `dev`):**
+
+- Su dependencia **`watchdog` no tiene ruedas Android** y rompía el *cross-install* del bundle. Al estar en el group `dev`, los **futuros rebuilds desde Windows no empaquetan `flet_cli`** — **correcto**: la CLI no es runtime de la app.
+
+**Toolchain auto-descargada por el build (transparencia):**
+
+- cmdline-tools **12.0**, platforms **35/36**, **NDK 28.2 (2,2 GB)**, **CMake**, wrapper de **Gradle 9.3.1 (761 MB)**; **licencias aceptadas por `--yes`**.
+
+**Verificaciones estáticas del APK (hechas por el coordinador):**
+
+- **`sqlite3` presente** en el APK.
+- **`tests/`**, los **`.md`** y **`flet_cli`/`watchdog` fuera del bundle**.
+- **`apksigner` OK**.
+- **share_plus embebido bajo el org nuevo**.
+
+**Compatibilidad móvil implementada (riesgos cerrados):**
+
+| Riesgo (compat) | Implementación |
+|---|---|
+| **1 — almacenamiento** | `base_almacenamiento()` en `storage/db.py`: usa `Path.home()` si sirve, si no `FLET_APP_STORAGE_DATA` (carpeta privada de la app en Android). La BD pasa de `~/.time_tracker/...` a esa base también en `destino_csv()`. |
+| **2-B — exportación CSV** | **Hoja de compartir (`share_plus` / `ft.Share`) en móvil** y **snack de confirmación en escritorio**. **Decisión del coordinador: opción B** (descartada la carpeta pública). |
+| **3 — `page.window`** | Guard de `page.window` con **`es_movil()`** (`flet.utils.platform_utils.is_mobile`): en móvil no se tocan atributos de ventana (no existen). |
+| **4 — layout** | `ancho_columna()` = **`max(320, min(740, page.width - 24))`** + filas con **`wrap`/`scroll`** en filas de ancho fijo. **Sin cambios visuales en Windows** (columna sigue en 740 px con ventana de 1120). |
+
+**Pendiente de la fase:** **smoke en dispositivo/emulador** (touch, cronómetro en background, permisos, cold start) — pendiente manual del usuario (sin AVDs/`adb`; emulador de >1 GB no aprobado).
+
+### Fase 6 (opcional/pospuesta): iPhone vía CI + AltStore — **⏸ POSPUESTA (decisión del usuario, 26/11/2026)**
+
+**Objetivo:** instalar la app en el **iPhone personal del usuario SIN publicar en la App Store**, con **ruta gratuita (0 $)**, compilar en **CI** y *sideload* con **Apple ID gratuito**. — **⏸ No iniciada; pospuesta tras la Fase 5 (Android sigue siendo la prioridad móvil).**
+
+> **Decisión del usuario (26/11/2026):** quiere usar la app en su **iPhone personal sin publicar en la App Store**, por **ruta gratuita**: compilar en **GitHub Actions con runner macOS** (`flet build ipa`) y **sideload con AltStore/Sideloadly usando Apple ID gratuito** → caduca cada **7 días** (re-firmar periódicamente; **AltServer en el PC** para auto-refresh en la misma red). **No tiene Mac.** Coste **0 $**; **Apple Developer Program (99 $) descartado por ahora**. Alternativa estudiada y **descartada por ahora**: `flet build web`. iPhone pasa de "fuera de alcance" a **Fase 6 pospuesta** (no a "en curso").
+
+**Fuente técnica:** documentación oficial de Flet — `flet.dev/docs/publish/ios` (verificada el 26/11/2026) y la guía CI/CD de Flet.
+
+**Requisitos de build (según la doc oficial de Flet):**
+
+- **`flet build ipa` solo funciona en macOS** → al no haber Mac, se usa **GitHub Actions con runner macOS** (`runs-on: macos-*`), con un workflow tipo el de la **guía CI/CD de Flet**.
+- **Xcode 15+**, **CocoaPods**, **iOS mínimo 15**.
+- **Firma en CI:** certificado **`.p12`** + **perfil de provisioning** guardados como **secrets** de GitHub *si aplica*; o generación del perfil con **Apple ID gratuito** *(detalle del flujo exacto en CI con Apple ID libre: `[PENDIENTE]` — poco documentado, validar al ejecutar la fase)*.
+
+**Firma/sideload SIN certificado de pago (Apple ID gratuito):**
+
+- El workflow genera el **`.xcarchive`/`.ipa`** (build en macOS); la **firma se hace en Windows** con **Sideloadly** o **AltStore** usando el **Apple ID gratuito** del usuario.
+- Las apps firmadas con **Apple ID gratuito caducan a los 7 días** → hay que **re-firmar/reinstalar periódicamente**; **AltServer** (PC, misma red Wi-Fi que el iPhone) permite el **auto-refresh** de AltStore.
+- **Apple Developer Program (99 $): descartado por ahora** (mantendría la firma 12 meses, pero cuesta).
+
+**Entregable:** **`.ipa` instalable en el iPhone personal** del usuario, **sin App Store**. *(Si más adelante se quisiera publicar, haría falta Apple Developer Program — fuera de esta fase.)*
+
+**Riesgos y límites:**
+
+- **Caducidad semanal** (7 días): la app deja de abrir hasta re-firmar; olvido → iPhone sin app.
+- **Flujos de firma con Apple ID libre poco documentados en CI** (generación de `.p12`/perfil desde cuenta gratuita): puede requerir prueba y error al montar el workflow.
+- **Cuota de GitHub Actions en repos privados**: los runners **macOS cuestan ~10× minutos** que los Linux/Windows → consumir cuota rápido; mitigar con builds manuales (dispatch) en vez de push.
+- **Compatibilidad iOS pendiente:** el **CSV en `~/Documents`** (`destino_csv()`, §6.3) y **`Path.home()`** (BD en `~/.time_tracker`) habrá que **revisarlos para iOS** — mismo trabajo de compatibilidad móvil que la Fase 5 detectará para Android.
+- Sin Mac local: depender siempre de CI para cada rebuild; el desarrollo diario sigue en Windows.
+
+**Checklist de pasos (cuando se retome):**
+
+1. [ ] **Workflow de GitHub Actions** con runner **macOS** (tipo guía CI/CD de Flet): instalar Xcode 15+/CocoaPods, `flet build ipa`; secrets `.p12` + perfil si aplica (o generación con Apple ID libre).
+2. [ ] **Build en CI:** ejecutar el workflow y descargar el artefacto (`.xcarchive`/`.ipa`).
+3. [ ] **Firmar en Windows** con **Sideloadly/AltStore** + **Apple ID gratuito** (caduca en 7 días; preparar **AltServer** para auto-refresh).
+4. [ ] **Instalar en el iPhone personal** (cable/red); si procede, **"Trust" del desarrollador** en Ajustes → General → VPN y gestión de dispositivos.
+5. [ ] Smoke manual en dispositivo: arranque, BD, cronómetro, informes, CSV (revisar `~/Documents` y `Path.home()` para iOS) y ciclo de re-firmado a los 7 días.
+
+**Estado:** **⏸ pospuesta — no iniciada.** No bloquea el MVP ni la Fase 5; solo se ataca tras cerrar Android.
 
 ---
 
@@ -456,16 +548,18 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run flet build windows --yes --log-format
 | Unitarias de dominio | modelos, validaciones, reglas (una entry abierta, cierre al cambiar de tarea) | `pytest` | 1 |
 | Integración persistencia | repositorio contra SQLite real en `tmp_path`; cascadas e integridad | `pytest` | 1 |
 | Reporting | **45 tests en verde (21/11/2026)**: agregaciones con datasets sembrados (incl. bordes: días sin datos, relleno hasta 92 días, entry en curso excluida, rangos que cruzan años) | `pytest` (`tests/test_reports.py`) | 3 |
-| UI | **116 tests en verde (21/11/2026)**: 78 de Fase 2 + **38 de informes** (`test_ui_informe`): montaje **headless** de páginas con datos falsos (`PaginaFalsa`) y verificación de controles clave — **sin plugin de Flet para pytest** (las `ft.View` se construyen headless); el resto, **pruebas manuales** con checklist | `pytest` (+ ayudante propio `tests/ui_util.py`) | 2–3 |
+| UI | **148 tests de UI en verde (01/12/2026)** (recuento con `pytest --collect-only`): las 116 de Fases 2–3 + los añadidos en Fases 4–5, entre ellos **`tests/test_ui_theme.py` 13** (tema/ventana responsive móvil-escritorio): montaje **headless** de páginas con datos falsos (`PaginaFalsa`) y verificación de controles clave — **sin plugin de Flet para pytest** (las `ft.View` se construyen headless); el resto, **pruebas manuales** con checklist | `pytest` (+ ayudante propio `tests/ui_util.py`) | 2–3, 5 |
 | Smoke final | checklist manual de los criterios de §9 en Windows limpio | manual | 4 |
+| Smoke Android | arranque, touch, cronómetro en background y permisos en dispositivo/emulador | manual | 5 (**⏳ pendiente del usuario**) |
 
+- **Fase 5 — Android (01/12/2026):** **345 tests → ✅ 345 passed, 0 failed** (+36 nuevos de compat móvil); **cobertura 100 % por líneas Y por ramas** (`core`+`storage`+`ui`+`reports`, **1166 stmts, 276 ramas**). Áreas nuevas: **`tests/test_ui_theme.py` (13)** — `ancho_columna()`/ventana responsive; **ramas de `base_almacenamiento()`** (home válido vs `FLET_APP_STORAGE_DATA`); **rama móvil de export CSV con `ft.Share` mockeado** (hoja de compartir vs snack de escritorio); **invariantes `wrap`/`scroll`/`expand`** en filas de ancho fijo. **Pendiente:** smoke en dispositivo/emulador (decisión del usuario, no bloqueante).
 - **Fase 4 — empaquetado (21/11/2026):** **309 tests en verde, 100 % de cobertura** (`core`+`storage`+`ui`+`reports`, 1134 statements). **Smoke manual del `.exe` hecho** (arranque, BD, cronómetro, informes, gráfico, CSV, cierre sin huérfanos — §6.3); **falta la prueba en máquina limpia sin Python** (pendiente manual, no bloqueante).
 - **Tests herméticos del CSV:** los tests de exportación **parchean `ui.app.destino_csv` a `tmp_path`** (no escriben en `~/Documents` ni en rutas reales); un test dedicado cubre **ambas ramas** de `destino_csv()` (Documents OK / `OSError` → cwd).
 - No se usan *mocks* de SQLite: se prueba contra una BD real temporal (más fiable y detecta errores de SQL).
-- **Cobertura (21/11/2026): 100 % en `core`, `storage`, `ui/` y `reports/`** (**309 tests en verde**; 1134/1134 statements en esos módulos). **Único fichero no cubierto: `main.py`** (bootstrap Flet real, que requiere GUI) — **alcance razonable** documentado al cerrar la Fase 2. **Límite headless:** el renderizado real de Flutter de los gráficos y el cierre nativo de los diálogos (`DatePicker`) no se pueden testear sin GUI (los objetos Python sí están cubiertos — §6.2).
+- **Cobertura (01/12/2026): 100 % por líneas Y por ramas en `core`, `storage`, `ui/` y `reports/`** (**345 tests en verde**; **1166 stmts, 276 ramas** — en Fase 4 era 100 % de líneas con 309 tests y 1134 statements). **Único fichero no cubierto: `main.py`** (bootstrap Flet real, que requiere GUI) — **alcance razonable** documentado al cerrar la Fase 2. **Límite headless:** el renderizado real de Flutter de los gráficos y el cierre nativo de los diálogos (`DatePicker`) no se pueden testear sin GUI (los objetos Python sí están cubiertos — §6.2).
 - **Zona horaria en tests (Windows):** en Windows **no existe `time.tzset`**, así que los tests de rangos se basan en el **offset real del sistema**: derivan la medianoche local esperada con `astimezone()`/`utcoffset()` en lugar de fijar una tz concreta, por lo que **pasan sea cual sea la tz local** de la máquina (no dependen de un offset concreto).
 - Checklist manual por fase: crear sesión, cambiar de tarea repetidamente, matar el proceso y reabrir, verificar que los tiempos cuadran.
-- **CI (GitHub Actions) con `pytest`: opcional recomendado, pendiente de decisión del usuario.** No bloquea la Fase 1 ni el MVP: la suite corre y se exige en local (`pytest` en verde, §9.8); el CI solo añade repetibilidad y pasaría a ser necesario únicamente si se retoma iOS con runner macOS.
+- **CI (GitHub Actions) con `pytest`: opcional recomendado, pendiente de decisión del usuario.** No bloquea la Fase 1 ni el MVP: la suite corre y se exige en local (`pytest` en verde, §9.8); el CI solo añade repetibilidad y **además pasaría a ser necesario para la Fase 6** (iOS con runner macOS — el mismo workflow podría correr `pytest` antes de `flet build ipa`).
 
 ---
 
@@ -474,7 +568,7 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run flet build windows --yes --log-format
 | # | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
 | 1 | Flet depende de Flutter → *cold start* alto, sobre todo en móvil | Arranque lento percibido | Priorizar Windows (menos sensible); medir arranque en Fase 4/5; evitar trabajo pesado al inicio |
-| 2 | **iOS requiere Mac** (o CI con runner macOS), no disponible | iPhone/iPad no sale en el alcance actual | **Decisión: iOS pospuesto y fuera del alcance actual**; Fase 5 limitada a Android (APK); no bloquea el MVP; retomar solo con Mac o CI `macos-*` |
+| 2 | **iOS requiere Mac** (o CI con runner macOS); no hay Mac | iPhone/iPad no sale hasta la Fase 6 | **Decisión (26/11/2026): iOS pospuesto a la Fase 6** — ruta gratuita: build en **GitHub Actions runner macOS** (`flet build ipa`) + **sideload AltStore/Sideloadly** con **Apple ID gratuito** (caduca cada **7 días**, re-firmar; AltServer para auto-refresh); **0 $**, sin App Store, sin Mac. **Fase 5 sigue limitada a Android** (iOS no prioridad); no bloquea el MVP. Ver §6 Fase 6 |
 | 3 | Ecosistema de extensiones de Flet pequeño | Falten widgets/gráficos | Limitarse a widgets Material nativos + `flet-charts`; lógica propia en `core` |
 | 4 | Móvil menos probado que desktop | Bugs en Android | Orden estricto: Windows primero; diseñar UI responsive desde Fase 2 |
 | 5 | Cambios de licencia/estrategia de la empresa detrás de Flet | Ruptura de toolchain | Fijar versión en `pyproject.toml`; abstraer UI en `ui/` para migrar con menor coste; revisar changelog antes de actualizar |
@@ -499,7 +593,7 @@ El MVP se considera terminado cuando, en **Windows**:
 8. `pytest` pasa en verde (dominio, persistencia y reporting).
 9. Los cálculos de duración cuadran con la suma de intervalos (verificado con datos de prueba conocidos).
 
-**No exigido para el MVP** (fases posteriores): .exe empaquetado (Fase 4), Android (Fase 5). **iOS queda fuera del alcance actual** (pospuesto hasta disponer de Mac o CI con runner macOS), por lo que no forma parte de los criterios de aceptación.
+**No exigido para el MVP** (fases posteriores): .exe empaquetado (Fase 4), Android (Fase 5). **iOS queda pospuesto a la Fase 6** (opcional: ruta gratuita CI + AltStore, ver §6 Fase 6), por lo que no forma parte de los criterios de aceptación.
 
 ---
 
@@ -517,3 +611,5 @@ El MVP se considera terminado cuando, en **Windows**:
 | 2026-11-20 | **Cierre de Fase 2 (UI Flet), completada y verificada por el coordinador.** **Suite: 225 tests → ✅ 225 passed, 0 failed, 0 xfail** (78 tests nuevos de UI: `test_ui_format` 17, `test_ui_logica` 19, `test_ui_app` 26, `test_ui_vistas` 9, `test_ui_errores` 7; ayudante `tests/ui_util.py`). **Cobertura 100 % en `core`+`storage` y también 100 % en `ui/`**; **sin bugs** en la UI; **sin plugin de Flet para pytest** (las `ft.View` se construyen headless). Tests de UI verifican el contrato §6.1, incluido el **test clave**: sesión cerrada = **ni botones ni TextField de escritura**; handlers con `PaginaFalsa` (crear/abrir/terminar con confirmación **solo si hay entry en curso**; eliminar con aviso de catálogo); `ThemeMode.SYSTEM`; cronómetro **recalculado desde `started_at`**. **Único no cubierto: `main.py`** (bootstrap Flet real, requiere GUI) — **alcance razonable** anotado en §7. Roadmap: checklist de Fase 2 **✅ completo** y notas de §6/§6.1 actualizadas a "completada y verificada (20/11/2026)". §7 ajustado a la realidad (tests de UI hechos, cobertura `ui/`). README actualizado (estado "Fases 0-2 completadas" + 225 tests). | Agente bibliotecario |
 | 2026-11-21 | **Cierre de Fase 3 (Reporting), completada y verificada por el coordinador.** **Suite: 308 tests → ✅ 308 passed, 0 failed, 0 xfail** (+83 nuevos: `tests/test_reports.py` 45, `tests/test_ui_informe.py` 38); **cobertura 100 % en `core`+`storage`+`ui` y `reports/stats.py`** (1127/1127 statements); **sin bugs**. Roadmap: checklist de Fase 3 **✅ completo** (incluido "Tests de `reports/stats`" con las cifras anteriores). **§6.2 nuevo — decisiones cerradas de la Fase 3**: navegación portada → botón "Informes y estadísticas" → ruta **`/informes`** (pila `[inicio, informes]`); `reports/stats.py` **lógica pura sin Flet ni SQL** (recibe modelos materializados) con `PRESETS_RANGO` (hoy = medianoche local; 7d/30d incluyen hoy; `fin` exclusivo; personalizado validado), filtros por `started_at` con **entries abiertas EXCLUIDAS y marcadas visualmente**, totales por tarea (desc, huérfanas `"Tarea #id"`), día (local, relleno a 0 con **tope 92 días**; "todo" solo días con datos) y semana (ISO lunes, cruza años), `informe(...)` snapshot y `csv_detalle` con separador **`;`**; UI con **3 vistas** (barras por día con `flet-charts`, tarta por tarea, tabla + **Exportar CSV**), filtros con presets/`DatePicker`/dropdowns (estado en `_filtros`, saneo de ids borrados), **aviso ámbar** de intervalos en curso y snacks en español sin trazas. **CSV en `Path.cwd()` con `utf-8-sig`** — decisión documentada, **pendiente de revisar en Fase 4** (candidato a `~/Documents` al empaquetar). **Límite headless documentado** (§6.2/§7): renderizado real de Flutter de los gráficos y cierre nativo de diálogos (los objetos Python sí se cubren al 100 %). §7 ajustado a la realidad (fila Reporting con 45 tests, UI 116, cobertura `reports/`, nota de tz local Windows **sin `tzset`** — tests basados en offset real del sistema). README actualizado (estado "Fases 0-3 completadas", 308 tests, pantalla `/informes`, `reports/` ya no vacío). | Agente bibliotecario |
 | 2026-11-21 | **Cierre de Fase 4 (Empaquetado Windows), completada y verificada por el coordinador** — **pendiente manual no bloqueante: prueba en máquina limpia sin Python**. **Suite: 309 tests → ✅ 309 passed, 0 failed; cobertura 100 %** (`core`+`storage`+`ui`+`reports`, 1134 statements). **Artefacto validado:** `build/windows/time-tracker.exe` (75 KB) + carpeta autocontenida de **123 MB / 3.115 ficheros** (**sin Python ni VC++ redist en el destino, sin red en runtime**). Roadmap: checklist de Fase 4 **✅ completo** salvo "validar en máquina limpia" (marcado como pendiente manual del usuario). **§6.3 nuevo — decisiones/gotchas**: CSV ahora en **`~/Documents` con fallback al CWD bajo `OSError`** (`destino_csv()`, código de Fase 3; tests ajustados en Fase 4 parcheando `destino_csv` a `tmp_path` + test nuevo de ambas ramas); **`flet build windows` se mantiene** (sin PyInstaller) con comando exacto **`PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run flet build windows --yes --log-format plain`** (sin UTF-8 → `UnicodeEncodeError` en rich/emoji en consola cp1252; **Modo de Desarrollo de Windows obligatorio** por symlinks de plugins Flutter — registro `AllowDevelopmentWithoutDevLicense=1`, ya activado; ~4–5 min; requisitos: Flutter SDK 3.47.9, VS Community con C++/MSVC, red/pub.dev); **`[tool.flet]`** (`product = "Time Tracker"`, `build_number = 1`, versión de `project.version`, **icono por defecto de Flet** — `assets/icon.png` pendiente de diseño, sin dependencias nuevas); **próximo build: añadir `--exclude tests`** (evita empaquetar `tests/` y los `.md`, 845 KB — decisión del usuario); **smoke OK** (arranque 2,5 s con perfil ≤15 s primera vez, BD `integrity_check` ok, cronómetro/informes/gráfico/CSV, cierre sin huérfanos, sin crash). §7 ajustado (309 tests, 1134 statements, nota hermética del CSV, smoke con pendiente de máquina limpia); §6.2 apunta a §6.3 (CSV resuelto). README actualizado (estado "Fases 0-4 completadas", 309 tests, sección de empaquetado). | Agente bibliotecario |
+| 2026-11-26 | **Decisión del usuario sobre iPhone: de "fuera de alcance" a "Fase 6 pospuesta" (ruta gratuita CI + AltStore).** Quiere usar la app en su **iPhone personal SIN publicar en la App Store**, con **coste 0 $**: compilar en **GitHub Actions con runner macOS** (`flet build ipa`) y **sideload con AltStore/Sideloadly usando Apple ID gratuito** → caduca cada **7 días** (re-firmar periódicamente; AltServer en el PC para auto-refresh). **No tiene Mac**; **Apple Developer Program (99 $) descartado por ahora**; alternativa `flet build web` **estudiada y descartada por ahora**. §1, §3.1 y §3.2 ya no dicen "fuera de alcance por no tener Mac" sino **pospuesto: pendiente de Fase 6** (sigue sin ser prioridad frente a Android/Fase 5); Fase 5 (título, checklist iOS y entregables) reescrita; §7 (CI), §8 (riesgo 2) y §9 ajustados. **Nueva sección §6 "Fase 6 (opcional/pospuesta): iPhone vía CI + AltStore"** (fuente: `flet.dev/docs/publish/ios`, verificado 26/11/2026): requisitos de build (`flet build ipa` solo en macOS → runner macOS de GitHub Actions, Xcode 15+, CocoaPods, iOS mínimo 15, `.p12`/perfil como secrets si aplica), firma en Windows con Sideloadly/AltStore con Apple ID gratuito (7 días, re-firmar, AltServer auto-refresh), entregable `.ipa` instalable sin App Store, riesgos (caducidad semanal, flujos de firma poco documentados en CI, cuota de GitHub Actions ≈10× en macOS para repos privados, revisar CSV `~/Documents` y `Path.home()` para iOS) y checklist de 5 pasos. **Fases 5 y 6 NO marcadas como completadas.** README sin cambios (no menciona iOS). | Agente bibliotecario |
+| 2026-12-01 | **Cierre de Fase 5 (Android / APK), completada y verificada por el coordinador** — **UN entregable pendiente marcado: smoke en dispositivo/emulador (decisión del usuario: dejarlo pendiente — no hay AVDs ni `adb devices`; crear un emulador de >1 GB no aprobado; no bloqueante)**. **Suite: 345 tests → ✅ 345 passed, 0 failed** (+36 nuevos de compat móvil); **cobertura 100 % por líneas Y por ramas** (`core`+`storage`+`ui`+`reports`, **1166 stmts, 276 ramas**). Roadmap: checklist de Fase 5 **✅ completo** salvo el smoke en dispositivo (marcado "⏳ pendiente manual del usuario" con nota); iOS queda como decisión cerrada de posponer (**la Fase 6 NO está hecha**). **§6.4 nuevo — decisiones/gotchas/resultados**: **comando de build exacto** `PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run flet build apk --yes --log-format plain --exclude tests --exclude PLAN_DESARROLLO.md --exclude README.md` (target **`apk`** no `android`; UTF-8 obligatorio; `--exclude` aplica la decisión de Fase 4); **artefacto** `build/apk/time-tracker.apk` (**~142 MB**, 3 ABIs arm64-v8a/armeabi-v7a/x86_64, minSdk 24/targetSdk 36, permisos solo INTERNET+ACCESS_NETWORK_STATE, **firma debug** — uso personal, sin keystore release); **paquete** `org = "com.javie.timetracker"` → bundle id **`com.javie.timetracker.time_tracker`** (decisión del usuario; cambiarlo después = reinstalar, no actualiza sobre la app anterior); **gotcha clave**: `flet-cli` movido a **`[dependency-groups] dev`** (su dependencia `watchdog` no tiene ruedas Android y rompía el cross-install; futuros rebuilds no empaquetan `flet_cli`, correcto al no ser runtime); **toolchain auto-descargada** (cmdline-tools 12.0, platforms 35/36, NDK 28.2 de 2,2 GB, CMake, Gradle 9.3.1 wrapper de 761 MB, licencias por `--yes`); **verificaciones estáticas** (`sqlite3` presente, `tests/`+`.md`+`flet_cli`/`watchdog` fuera del bundle, `apksigner` OK, share_plus embebido bajo el org nuevo); **compat implementada** — riesgo 1 `base_almacenamiento()` (`Path.home()` si sirve, si no `FLET_APP_STORAGE_DATA`), riesgo 2-B CSV con **hoja de compartir (`share_plus`) en móvil** y snack en escritorio (opción B, decisión del coordinador), riesgo 3 guard de `page.window` con `es_movil()` (`is_mobile`), riesgo 4 `ancho_columna()` = `max(320, min(740, page.width-24))` + `wrap`/`scroll` en filas de ancho fijo (**sin cambios visuales en Windows**: 1120→740). §7 ajustado (fila Fase 5, fila Smoke Android pendiente, cobertura 01/12/2026 con líneas+ramas, fila UI con recuento de 148 tests de UI y `test_ui_theme` 13). README actualizado (estado "Fases 0-5 completadas… 345 tests, 100 % cobertura", sección Android con comando/artefacto/paquete/firma/pendiente, roadmap Fase 6 pospuesta). | Agente bibliotecario |

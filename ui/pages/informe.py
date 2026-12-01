@@ -321,6 +321,7 @@ def _vista_detalle(
         ],
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        wrap=True,  # en móvil título y botón pasan a dos líneas
     )
     # Scroll horizontal (el eje lo fija el propio Row en Flet 1.x): evita
     # que nombres largos desborden los 740 px.
@@ -367,6 +368,7 @@ def construir_vista_informe(
     on_tarea: Callable[[int | None], None],
     on_exportar: Callable[[], None],
     on_volver: Callable[[], None],
+    page: ft.Page | None = None,
 ) -> ft.View:
     """`View` de informes (`/informes`).
 
@@ -376,6 +378,8 @@ def construir_vista_informe(
       excluidos por estar en curso (decisión Fase 3).
     - **Tres vistas** conmutables: barras por día, tarta por tarea y tabla
       detallada exportable a CSV.
+    - `page` (opcional) alimenta el ancho adaptativo de la columna (riesgo 4,
+      Fase 5); sin ella la anchura es la de escritorio (740 px).
     """
     controles: list[ft.Control] = []
 
@@ -423,7 +427,14 @@ def construir_vista_informe(
     )
 
     filas_filtro: list[ft.Control] = [
-        ft.Row([selector_rango], alignment=ft.MainAxisAlignment.START)
+        # scroll: "Hoy/7 días/30 días/Todo/Personalizado" (~450 px) no cabe
+        # en un móvil de 360 px → desplazamiento horizontal en vez de overflow
+        # (en escritorio no aparece barra: todo cabe).
+        ft.Row(
+            [selector_rango],
+            alignment=ft.MainAxisAlignment.START,
+            scroll=ft.ScrollMode.AUTO,
+        )
     ]
     if filtros.preset == "personalizado":
         filas_filtro.append(
@@ -441,6 +452,7 @@ def construir_vista_informe(
                     ),
                 ],
                 spacing=12,
+                wrap=True,  # dos botones en móvil → dos líneas, sin overflow
             )
         )
     filas_filtro.append(ft.Row([dd_sesion, dd_tarea], spacing=12))
@@ -475,6 +487,7 @@ def construir_vista_informe(
             ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            wrap=True,  # rango largo en móvil → etiqueta en su propia línea
         ),
         ft.Row(
             [
@@ -540,7 +553,9 @@ def construir_vista_informe(
         theme.tarjeta(
             [
                 ft.Row(
-                    [selector_vista], alignment=ft.MainAxisAlignment.START
+                    [selector_vista],
+                    alignment=ft.MainAxisAlignment.START,
+                    scroll=ft.ScrollMode.AUTO,  # 3 segmentos en móvil
                 ),
                 ft.Divider(height=1),
                 *contenido,
@@ -559,4 +574,4 @@ def construir_vista_informe(
             ),
         ],
     )
-    return theme.vista(logica.RUTA_INFORMES, appbar, controles)
+    return theme.vista(logica.RUTA_INFORMES, appbar, controles, page=page)

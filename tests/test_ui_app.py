@@ -21,6 +21,7 @@ from ui.app import TimeTrackerApp
 from tests.ui_util import (
     PaginaFalsa,
     al_pulsar,
+    ancho_columna_de,
     boton,
     controles,
     dialogos_modales,
@@ -49,6 +50,27 @@ def test_arrancar_configura_tema_system_y_geometria(service):
     assert page.on_view_pop is not None
     # primer pintado de la portada + cronómetro lanzado (y descartado en test)
     assert [v.route for v in page.views] == ["/"]
+
+
+def test_arrancar_en_movil_no_toca_ventana_y_pinta_columna_de_336(
+    service, monkeypatch
+):
+    """Fase 5 de punta a punta: `FLET_PLATFORM=android` + página de 360 px →
+    la ventana NO se toca y la portada se pinta con la columna de 336."""
+    monkeypatch.setenv("FLET_PLATFORM", "android")
+    page = PaginaFalsa()
+    page.width = 360
+    app = TimeTrackerApp(page, service)
+
+    app.arrancar()
+
+    # guard de ventana: la geometría la gestiona el SO
+    assert page.title == "Time Tracker"        # el tema SÍ se aplica
+    assert page.window.width is None
+    assert page.window.height is None
+    # columna adaptativa: 360 - 24 = 336 (no los 740 de escritorio)
+    assert [v.route for v in page.views] == ["/"]
+    assert ancho_columna_de(page.views[0]) == 336
 
 
 def test_arrancar_recupera_la_sesion_abierta(service):
@@ -121,6 +143,25 @@ def test_al_cerrar_vista_atras_reconstruye_la_anterior(service):
     assert page.navegaciones == ["/"]      # push_route al inicio
     assert page.route == "/"
     assert [v.route for v in page.views] == ["/"]
+
+
+def test_al_cerrar_vista_con_un_view_ajeno_no_toca_la_pila(service):
+    """Un `view` que NO está en la pila (p. ej. un diálogo) no se elimina:
+    se respeta la pila actual y se navega al destino de siempre."""
+    page = PaginaFalsa()
+    app = TimeTrackerApp(page, service)
+    sesion = service.crear_sesion("A")
+    app._pintar(f"/sesion/{sesion.id}")
+    pila = list(page.views)               # ["/", "/sesion/1"]
+    page.route = "/"                      # el cliente ya volvió a portada
+    ajeno = ft.AppBar(title=ft.Text("ajeno"))
+
+    asyncio.run(app._al_cerrar_vista(SimpleNamespace(view=ajeno)))
+
+    assert page.views == pila             # la pila NO se mutó
+    assert ajeno not in page.views
+    # destino = última vista de la pila (distinta de la ruta actual)
+    assert page.navegaciones == [f"/sesion/{sesion.id}"]
 
 
 def test_al_cerrar_vista_con_solo_la_portada_repinta_a_mano(service):
@@ -303,6 +344,26 @@ def test_tick_cronometro_recalcula_desde_started_at(service):
     segundos = int(partes[0]) * 3600 + int(partes[1]) * 60 + int(partes[2])
     assert partes[0] == "00"            # menos de una hora en el test
     assert 42 <= segundos <= 120        # >= lo transcurrido desde started_at
+
+
+def test_tick_cronometro_sin_cambio_de_texto_no_actualiza(service):
+    """Si el recálculo da el MISMO texto, el control no se toca (sin
+    `update()`): no hay repintado inútil cada segundo."""
+    page = PaginaFalsa()
+    app = TimeTrackerApp(page, service)
+    actualizaciones: list = []
+    app._lbl_crono = SimpleNamespace(
+        value="00:00:00",
+        update=lambda: actualizaciones.append(1),
+    )
+    # reloj por delante → `segundos_desde` recorta a 0 (determinista, sin
+    # depender de que el test corra en <1 s)
+    app._crono_inicio = utc_now() + timedelta(hours=1)
+
+    app._tick_cronometro()
+
+    assert app._lbl_crono.value == "00:00:00"
+    assert actualizaciones == []          # sin cambio → sin update()
 
 
 def test_bucle_cronometro_lat_y_se_detiene(service):

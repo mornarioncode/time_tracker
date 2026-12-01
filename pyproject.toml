@@ -5,10 +5,13 @@ description = "Time tracker estilo Toggl: sesiones de trabajo, tareas e interval
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    # Flet 1.x separó la CLI del runtime: sin flet-cli, `flet.exe` intenta
-    # autoinstalarse en el Python del sistema (evitado así).
+    # Flet 1.x separó la CLI del runtime. `flet-cli` NO va aquí sino en el
+    # grupo `dev` (más abajo): `flet build` empaqueta solo `project.dependencies`
+    # en el bundle Android (Fase 5) y flet-cli arrastra `watchdog`, sin ruedas
+    # para Android → rompía el cross-install con `--only-binary :all:`.
+    # El grupo `dev` (default de uv) mantiene la CLI en el venv para
+    # `uv run flet` sin empaquetarla.
     "flet==1.1.2",
-    "flet-cli==1.1.2",
     "flet-desktop==1.1.2",
     "flet-charts==1.1.2",
 ]
@@ -18,12 +21,22 @@ dependencies = [
 # mostrada (`--build-name`) sale automáticamente de `project.version` y
 # `build_number` es el contador interno de compilaciones del runner.
 # Icono: sin `assets/icon.png` el build usa el icono por defecto de Flet.
+# `org` (Fase 5, Android): firma del paquete; sin ella Flet usa `com.flet` y
+# el bundle id sale `com.flet.time_tracker`. Con org propio el bundle id es
+# `com.javie.timetracker.time_tracker`. También fija el prefijo del
+# FileProvider/authorities y el namespace de Gradle, así que cambiarlo después
+# obliga a reinstalar el APK (no se actualiza sobre la app anterior).
 [tool.flet]
 product = "Time Tracker"
+org = "com.javie.timetracker"
 build_number = 1
 
 [dependency-groups]
 dev = [
+    # CLI de build/run de Flet (ver comentario en `dependencies`): en el grupo
+    # `dev` sigue disponible para `uv run flet` pero `flet build` no la
+    # empaqueta en el APK.
+    "flet-cli==1.1.2",
     "pytest>=8.0",
     "pytest-cov>=6",
 ]

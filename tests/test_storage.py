@@ -29,7 +29,10 @@ from core.exceptions import (
 )
 from core.models import Session, Task, TimeEntry
 from storage.db import (
+    DEFAULT_FILENAME,
+    DEFAULT_FOLDER,
     Database,
+    base_almacenamiento,
     default_db_path,
     from_db_timestamp,
     to_db_timestamp,
@@ -100,6 +103,63 @@ def test_pragmas_foreign_keys_y_wal(db):
 
 def test_ruta_por_defecto():
     assert default_db_path() == Path.home() / ".time_tracker" / "time_tracker.db"
+
+
+# ------------------------------------------------- base de almacenamiento
+# (Fase 5: la app embebida no define `HOME` → `FLET_APP_STORAGE_DATA`)
+
+def test_base_almacenamiento_en_escritorio_es_el_home(tmp_path, monkeypatch):
+    """Rama normal: home absoluta, existente y escribible → igual que Fases 1-4."""
+    monkeypatch.delenv("FLET_APP_STORAGE_DATA", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    assert base_almacenamiento() == tmp_path
+    assert default_db_path() == tmp_path / DEFAULT_FOLDER / DEFAULT_FILENAME
+
+
+def test_base_almacenamiento_en_android_usa_flet_app_storage_data(
+    tmp_path, monkeypatch
+):
+    """Runtime embebido: `Path.home()` no da ruta utilizable (`~` relativo),
+    así que manda `FLET_APP_STORAGE_DATA` (carpeta privada de la app)."""
+    monkeypatch.setattr(Path, "home", lambda: Path("~"))
+    privada = tmp_path / "privada"
+    monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(privada))
+
+    assert base_almacenamiento() == privada
+    assert default_db_path() == privada / DEFAULT_FOLDER / DEFAULT_FILENAME
+
+
+def test_base_almacenamiento_sin_env_y_sin_home_no_lanza(monkeypatch):
+    """`Path.home()` lanzando (runtimes mínimos) + sin env → fallback `~`,
+    nunca una excepción que tumbe el arranque de la app."""
+    def _sin_home() -> Path:
+        raise OSError("HOME no definido")
+
+    monkeypatch.setattr(Path, "home", _sin_home)
+    monkeypatch.delenv("FLET_APP_STORAGE_DATA", raising=False)
+
+    assert base_almacenamiento() == Path("~")
+
+
+def test_base_almacenamiento_si_el_home_no_existe_usa_la_env(tmp_path,
+                                                              monkeypatch):
+    """Home que no existe (`is_dir()` False) → también se cae a la env."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "no_existe")
+    privada = tmp_path / "privada"
+    monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(privada))
+
+    assert base_almacenamiento() == privada
+
+
+def test_default_db_path_en_escritorio_sin_env(tmp_path, monkeypatch):
+    """`default_db_path` sigue anclada a `<base>/.time_tracker/…`."""
+    monkeypatch.delenv("FLET_APP_STORAGE_DATA", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    ruta = default_db_path()
+    assert ruta == tmp_path / DEFAULT_FOLDER / DEFAULT_FILENAME
+    assert ruta.name == "time_tracker.db"
 
 
 def test_path_property(db, db_path):

@@ -31,6 +31,7 @@ def construir_vista_sesion(
     on_detener: Callable[[], None],
     on_terminar_sesion: Callable[[], None],
     on_volver: Callable[[], None],
+    page: ft.Page | None = None,
 ) -> ft.View:
     """`View` de la sesión seleccionada.
 
@@ -40,6 +41,7 @@ def construir_vista_sesion(
       para iniciar/cambiar (no-op si ya corre, lo decide el servicio).
     - **Intervalos**: tarea, inicio-fin y duración `hh:mm:ss` releídos tras
       cada acción (modelos inmutables: el snapshot nunca es el vigente).
+    - `page` (opcional) alimenta el ancho adaptativo de la columna (riesgo 4).
     """
     abierta = sesion.is_open
     corriendo_id = entrada.task_id if entrada is not None else None
@@ -137,7 +139,9 @@ def construir_vista_sesion(
                 ),
                 ft.Row([lbl_crono], alignment=ft.MainAxisAlignment.CENTER),
                 estado_fila,
-                *([ft.Row(acciones, spacing=12)] if acciones else []),
+                # wrap: en móvil (336 px) los botones pasan a dos líneas en
+                # vez de desbordar; en escritorio caben y no cambia nada.
+                *([ft.Row(acciones, spacing=12, wrap=True)] if acciones else []),
             ]
         )
     )
@@ -254,4 +258,5 @@ def construir_vista_sesion(
             )
         ],
     )
-    return theme.vista(logica.ruta_sesion(sesion.id or 0), appbar, controles)
+    return theme.vista(logica.ruta_sesion(sesion.id or 0), appbar, controles,
+                       page=page)

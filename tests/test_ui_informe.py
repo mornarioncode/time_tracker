@@ -16,6 +16,7 @@ sin traza) y el saneo de filtros sobre datos borrados.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -42,9 +43,11 @@ from ui.pages.inicio import construir_vista_inicio
 from tests.ui_util import (
     PaginaFalsa,
     al_pulsar,
+    ancho_columna_de,
     boton,
     controles,
     etiquetas_botones,
+    filas,
     iconos_con_tooltip,
     texto_snack,
     textos,
@@ -105,8 +108,12 @@ def _vista(
     sesiones: list[Session] = SESIONES,
     tareas: list[Task] = TAREAS,
     llamadas: list | None = None,
+    page: SimpleNamespace | None = None,
 ) -> ft.View:
-    """Vista de informes headless; los callbacks registran en `llamadas`."""
+    """Vista de informes headless; los callbacks registran en `llamadas`.
+
+    `page` (Fase 5) alimenta el ancho adaptativo de la columna.
+    """
     llamadas = [] if llamadas is None else llamadas
     filtros = FiltrosInforme() if filtros is None else filtros
     return construir_vista_informe(
@@ -122,6 +129,7 @@ def _vista(
         on_tarea=lambda v: llamadas.append(("tarea", v)),
         on_exportar=lambda: llamadas.append(("exportar",)),
         on_volver=lambda: llamadas.append(("volver",)),
+        page=page,
     )
 
 
@@ -820,3 +828,213 @@ def test_destino_csv_crea_documents_y_de_fallback_a_cwd_si_falla(tmp_path,
 
     assert destino == Path.cwd() == tmp_path  # fallback al directorio de trabajo
     assert not (bloqueador / "Documents").exists()  # nada creado donde no toca
+
+
+# ============================================== Fase 5: exportar en móvil
+
+def test_exportar_en_movil_comparte_el_csv_sin_snack(service, clock, tmp_path,
+                                                      monkeypatch):
+    """Riesgo 2-B: en Android/iOS el CSV se escribe y se lanza la hoja de
+    compartir (`page.run_task(app._compartir_csv, ruta)`) SIN snack: la hoja
+    es el feedback."""
+    _sembrar_intervalo_cerrado(service, clock)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("ui.app.destino_csv", lambda: tmp_path)
+    monkeypatch.setenv("FLET_PLATFORM", "android")
+    page, app = _arrancar_en_informes(service)
+    page.tareas_programadas.clear()          # fuera el tick del cronómetro
+
+    app._informe_exportar()
+
+    assert snacks(page) == []                # NINGÚN snack en móvil
+    assert len(page.tareas_programadas) == 1
+    funcion, args = page.tareas_programadas[0]
+    assert funcion == app._compartir_csv      # la corrutina, no una llamada ya hecha
+    (ruta,) = args
+    assert isinstance(ruta, Path)
+    assert ruta.parent == tmp_path
+    assert ruta.name.startswith("informe_") and ruta.suffix == ".csv"
+    # y el fichero SÍ quedó escrito (BOM UTF-8) antes de compartirlo
+    assert ruta.read_bytes().startswith(b"\xef\xbb\xbf")
+
+
+def test_exportar_en_escritorio_snack_y_sin_compartir(service, clock, tmp_path,
+                                                      monkeypatch):
+    """Escritorio: el snack `CSV guardado en …` de siempre y NADA de hoja."""
+    _sembrar_intervalo_cerrado(service, clock)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("ui.app.destino_csv", lambda: tmp_path)
+    monkeypatch.delenv("FLET_PLATFORM", raising=False)
+    page, app = _arrancar_en_informes(service)
+    page.tareas_programadas.clear()
+
+    app._informe_exportar()
+
+    assert texto_snack(page).startswith("CSV guardado en")
+    assert str(tmp_path) in texto_snack(page)
+    assert not any(
+        f == app._compartir_csv for f, _ in page.tareas_programadas
+    )
+
+
+def test_compartir_csv_abre_la_hoja_nativa_con_el_fichero(service, tmp_path,
+                                                          monkeypatch):
+    """`_compartir_csv` → `ft.Share().share_files([el fichero], title=…)`.
+    Se mockea `ft.Share`: NUNCA se abre una hoja real en los tests."""
+    page = PaginaFalsa()
+    app = TimeTrackerApp(page, service)
+    captura: dict = {}
+
+    class ShareFalso:
+        async def share_files(self, files, *, title=None, **_extra):
+            captura["files"] = files
+            captura["title"] = title
+
+    monkeypatch.setattr(ft, "Share", ShareFalso)
+    fichero = tmp_path / "informe_20261130_090000.csv"
+    fichero.write_text("Fecha;Tarea\n", encoding="utf-8-sig")
+
+    asyncio.run(app._compartir_csv(fichero))
+
+    assert captura["title"] == "Informe CSV"
+    assert len(captura["files"]) == 1
+    compartido = captura["files"][0]
+    assert isinstance(compartido, ft.ShareFile)
+    assert compartido.path == str(fichero)
+    assert snacks(page) == []                # éxito → sin snack
+
+
+def test_compartir_csv_si_falla_ca_al_snack_de_escritorio(service, monkeypatch):
+    """Si la hoja no puede abrirse → el MISMO snack de escritorio, jamás una
+    traza en pantalla (el CSV ya estaba escrito)."""
+    page = PaginaFalsa()
+    app = TimeTrackerApp(page, service)
+
+    class ShareRota:
+        async def share_files(self, *args, **kwargs):
+            raise RuntimeError("share_plus no está disponible")
+
+    monkeypatch.setattr(ft, "Share", ShareRota)
+
+    ruta = Path("/privada/informe_x.csv")
+    asyncio.run(app._compartir_csv(ruta))
+
+    texto = texto_snack(page)
+    assert texto.startswith("CSV guardado en")
+    assert str(ruta) in texto
+    for prohibido in ("Traceback", "RuntimeError", "share_plus"):
+        assert prohibido not in texto
+
+
+# ================================================ Fase 5: columnas y filas
+
+def _fila_envuelve(vista, control) -> ft.Row:
+    """La `ft.Row` que tiene ese control como hijo directo."""
+    for fila in filas(vista):
+        hijos = valor(fila, "controls") or []
+        if any(h is control for h in hijos):
+            return fila
+    raise AssertionError(f"{control!r} no está dentro de ninguna fila")
+
+
+def _fila_con_texto(vista, texto: str) -> ft.Row:
+    for fila in filas(vista):
+        hijos = valor(fila, "controls") or []
+        if any(
+            isinstance(h, ft.Text) and h.value == texto for h in hijos
+        ):
+            return fila
+    raise AssertionError(f"Ninguna fila contiene el texto {texto!r}")
+
+
+def test_vista_informe_con_page_movil_adapta_columna_y_filas():
+    """Riesgo 4: a 360 px la columna mide 336 y las filas de ancho fijo
+    (selector de rango, cabecera del resumen) van con `scroll`/`wrap`."""
+    vista = _vista(page=SimpleNamespace(width=360))
+
+    assert ancho_columna_de(vista) == 336
+
+    # selector de rango (5 segmentos ~450 px no caben) → scroll horizontal
+    rango = _segmentado(vista, {"hoy", "7d", "30d", "todo", "personalizado"})
+    fila_rango = _fila_envuelve(vista, rango)
+    assert valor(fila_rango, "scroll") == ft.ScrollMode.AUTO
+    assert not valor(fila_rango, "wrap")
+
+    # cabecera del resumen → wrap (rango largo en su propia línea)
+    resumen = _fila_con_texto(vista, "Resumen")
+    assert valor(resumen, "wrap") is True
+    assert not valor(resumen, "scroll")
+
+    # selector de las 3 vistas → también scroll (3 segmentos en móvil)
+    vistas = _segmentado(vista, {"dia", "tarea", "detalle"})
+    assert valor(_fila_envuelve(vista, vistas), "scroll") == ft.ScrollMode.AUTO
+
+
+def test_vista_detalle_con_page_movil_wrap_en_cabecera_y_scroll_en_tabla():
+    """Detalle a 360 px: cabecera (título + Exportar CSV) con `wrap` y la
+    tabla envuelta en una fila con `scroll` horizontal."""
+    filtros = FiltrosInforme(vista="detalle")
+    vista = _vista(filtros=filtros, page=SimpleNamespace(width=360))
+
+    assert ancho_columna_de(vista) == 336
+    exportar = boton(vista, "Exportar CSV")
+    cabecera = _fila_envuelve(vista, exportar)
+    assert valor(cabecera, "wrap") is True
+    assert not valor(cabecera, "scroll")
+
+    fila_tabla = _fila_envuelve(vista, _tabla(vista))
+    assert valor(fila_tabla, "scroll") == ft.ScrollMode.AUTO
+    assert not valor(fila_tabla, "wrap")
+
+
+def test_fechas_personalizadas_en_movil_con_wrap_sin_scroll():
+    filtros = FiltrosInforme(preset="personalizado", desde=D1, hasta=D2)
+    rango = stats.rango_fechas(D1, D2)
+    inf = stats.informe(ENTRADAS, TAREAS, rango=rango, ahora=AHORA)
+    vista = _vista(informe=inf, filtros=filtros,
+                   page=SimpleNamespace(width=360))
+
+    fila_desde = _fila_envuelve(vista, boton(vista, "Desde: 19 nov 2026"))
+    assert valor(fila_desde, "wrap") is True
+    assert not valor(fila_desde, "scroll")
+
+
+def test_page_none_conserva_el_arbol_de_escritorio():
+    """`page=None` → los 740 de siempre y EXACTAMENTE las mismas props de
+    fila: `page` solo cambia el ancho de la columna."""
+    escritorio = _vista()                              # sin page
+    movil = _vista(page=SimpleNamespace(width=360))
+
+    assert ancho_columna_de(escritorio) == 740
+    assert ancho_columna_de(movil) == 336
+
+    def props_fila(v):
+        return sorted(
+            (valor(f, "wrap") is True, valor(f, "scroll") is not None)
+            for f in filas(v)
+        )
+
+    assert props_fila(escritorio) == props_fila(movil)
+    assert textos(escritorio) == textos(movil)          # mismo árbol visible
+
+
+def test_ninguna_fila_de_ancho_fijo_mezcla_wrap_scroll_ni_expand():
+    """Regla Fase 5: `wrap` y `scroll` NUNCA en la misma fila, y las filas
+    con wrap/scroll no llevan hijos `expand` (una fila no puede crecer)."""
+    vistas = [
+        _vista(),
+        _vista(page=SimpleNamespace(width=360)),
+        _vista(filtros=FiltrosInforme(preset="personalizado", desde=D1,
+                                      hasta=D2)),
+        _vista(filtros=FiltrosInforme(vista="detalle")),
+        _vista(filtros=FiltrosInforme(vista="tarea")),
+    ]
+    for vista in vistas:
+        for fila in filas(vista):
+            wrap, scroll = valor(fila, "wrap"), valor(fila, "scroll")
+            assert not (wrap and scroll), "wrap + scroll en la misma fila"
+            if wrap or scroll:
+                for hijo in valor(fila, "controls") or []:
+                    assert not valor(hijo, "expand"), (
+                        f"fila con wrap/scroll con hijo expand: {hijo}"
+                    )

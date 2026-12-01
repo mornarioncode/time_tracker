@@ -92,6 +92,29 @@ def iconos_con_tooltip(vista: Any) -> list[str]:
     ]
 
 
+def ancho_columna_de(vista: Any) -> int | None:
+    """Ancho de la columna central (`theme.contenedor`) dentro de una vista.
+
+    Es el único `ft.Container` con ancho de columna (>= `ANCHO_MINIMO`); los
+    únicos otros contenedores con `width` son los puntos de color de la leyenda
+    de la tarta (12 px), que quedan fuera del filtro.
+    """
+    anchos = [
+        valor(c, "width")
+        for c in controles(vista)
+        if isinstance(c, ft.Container)
+        and isinstance(valor(c, "width"), (int, float))
+        and valor(c, "width") >= 200
+    ]
+    assert len(anchos) == 1, f"se esperaba UNA columna central, hay {anchos}"
+    return anchos[0]
+
+
+def filas(vista: Any) -> list[ft.Row]:
+    """Todos los `ft.Row` del árbol de controles."""
+    return [c for c in controles(vista) if isinstance(c, ft.Row)]
+
+
 def al_pulsar(control: Any) -> Any:
     """Callback `on_click` de un control (atributo o `_values`)."""
     cb = getattr(control, "on_click", None)
@@ -151,6 +174,12 @@ class PaginaFalsa:
         self.dialogos: list = []
         self.navegaciones: list[str] = []
         self.actualizaciones = 0
+        # ancho de la página (Fase 5): `None` antes de la hidratación, como en
+        # Flet real; a 360 px alimenta `theme.ancho_columna`
+        self.width: int | None = None
+        # `(corrutina_o_función, args)` de cada `page.run_task` (Fase 5: el
+        # tick del cronómetro y la hoja de compartir)
+        self.tareas_programadas: list[tuple[Any, tuple]] = []
         # atributos que `theme.configurar_pagina` rellena
         self.title: str | None = None
         self.theme_mode: Any = None
@@ -179,9 +208,12 @@ class PaginaFalsa:
         self.dialogos.pop()
 
     def run_task(self, target: Any, *args: Any) -> None:
-        """`Page.run_task` recibe la FUNCIÓN corrutina: aquí NO se ejecuta
-        (el cronómetro no late en tests); si llega una corrutina ya creada,
-        se cierra para evitar el warning de "never awaited"."""
+        """`Page.run_task` recibe la FUNCIÓN corrutina: aquí NO se ejecuta (el
+        cronómetro no late en tests) pero SÍ se registra la llamada para poder
+        asertarla (`page.tareas_programadas`, Fase 5: hoja de compartir); si
+        llega una corrutina ya creada, se cierra para evitar el warning de
+        "never awaited"."""
+        self.tareas_programadas.append((target, args))
         if asyncio.iscoroutine(target):
             target.close()
         return None

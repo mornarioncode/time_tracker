@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -26,9 +27,36 @@ DEFAULT_FOLDER = ".time_tracker"
 DEFAULT_FILENAME = "time_tracker.db"
 
 
+def base_almacenamiento() -> Path:
+    """Carpeta base donde la app puede escribir datos (Fase 5, Android).
+
+    - Escritorio (Windows/POSIX): `Path.home()` cuando es absoluta, existe y
+      es escribible → comportamiento idéntico a las Fases 1-4.
+    - Android (runtime embebido de Flet): no define `HOME`, así que
+      `Path.home()` no da una ruta utilizable (p. ej. `~` relativo o `/`); en
+      ese caso se usa `FLET_APP_STORAGE_DATA` (carpeta privada de la app, la
+      fija el template de Flet en el arranque).
+    - Último recurso: `Path.home()` tal cual (nunca peor que antes).
+
+    `Path.home()` puede lanzar en runtimes mínimos (sin `pwd`/`HOME`); nunca
+    debe tumbar el arranque, así que se captura y se sigue con el resto.
+    """
+    try:
+        home = Path.home()
+    except (OSError, RuntimeError, ValueError):
+        home = Path("~")  # sin utilidad, pero no relanza: ya hay fallback
+    if home.is_absolute() and home.is_dir() and os.access(home, os.W_OK):
+        return home
+    almacen = os.environ.get("FLET_APP_STORAGE_DATA")
+    if almacen:
+        return Path(almacen)
+    return home
+
+
 def default_db_path() -> Path:
-    """Ruta por defecto: ~/.time_tracker/time_tracker.db (funciona en Windows/POSIX)."""
-    return Path.home() / DEFAULT_FOLDER / DEFAULT_FILENAME
+    """Ruta por defecto: `<base>/.time_tracker/time_tracker.db` (Fase 5: la base
+    resuelve Android con `FLET_APP_STORAGE_DATA`; en escritorio es `~`)."""
+    return base_almacenamiento() / DEFAULT_FOLDER / DEFAULT_FILENAME
 
 
 # --------------------------------------------------------------- timestamps

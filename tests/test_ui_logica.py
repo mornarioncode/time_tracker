@@ -17,6 +17,7 @@ from ui.logica import (
     RUTA_INICIO,
     entrada_de_sesion,
     id_sesion_de_ruta,
+    nombre_sesion,
     nombre_tarea,
     resumen_sesion,
     ruta_sesion,
@@ -144,6 +145,18 @@ def test_nombre_tarea_ausente_es_defensivo():
     """El catálogo no se borra en cascada; si falta, id legible, sin crash."""
     assert nombre_tarea([], 77) == "Tarea #77"
     assert nombre_tarea([Task(id=5, name="X", created_at=T0)], 6) == "Tarea #6"
+
+
+def test_nombre_sesion_se_busca_en_toda_la_lista():
+    """Defensivo: las sesiones sí se borran; si no está, id legible."""
+    sesiones = [
+        Session(id=1, name="Semana 47", created_at=T0),
+        Session(id=2, name="Semana 48", created_at=T0),
+    ]
+    assert nombre_sesion(sesiones, 2) == "Semana 48"   # no es la primera
+    assert nombre_sesion(sesiones, 1) == "Semana 47"
+    assert nombre_sesion(sesiones, 99) == "Sesión #99"  # ausente
+    assert nombre_sesion([], 99) == "Sesión #99"        # lista vacía
 
 
 def test_resumen_sesion_de_la_portada(service, clock):

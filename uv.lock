@@ -1122,12 +1122,12 @@ source = { virtual = "." }
 dependencies = [
     { name = "flet" },
     { name = "flet-charts" },
-    { name = "flet-cli" },
     { name = "flet-desktop" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "flet-cli" },
     { name = "pytest" },
     { name = "pytest-cov" },
 ]
@@ -1136,12 +1136,12 @@ dev = [
 requires-dist = [
     { name = "flet", specifier = "==1.1.2" },
     { name = "flet-charts", specifier = "==1.1.2" },
-    { name = "flet-cli", specifier = "==1.1.2" },
     { name = "flet-desktop", specifier = "==1.1.2" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "flet-cli", specifier = "==1.1.2" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=6" },
 ]

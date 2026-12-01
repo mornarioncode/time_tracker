@@ -35,17 +35,21 @@ from ui.errores import mensaje_usuario
 from ui.pages.inicio import construir_vista_inicio
 from ui.pages.informe import construir_vista_informe
 from ui.pages.sesion import construir_vista_sesion
+from storage.db import base_almacenamiento
 
 
 def destino_csv() -> Path:
-    """Carpeta de destino de la exportación CSV (decisión Fase 4).
+    """Carpeta de destino de la exportación CSV (decisión Fase 4; Fase 5 Android).
 
     `~/Documents`: al empaquetar el `.exe` (Fase 4) el directorio de trabajo
     no es predecible, así que el CSV deja de escribirse en `Path.cwd()`.
+    En Android (sin `HOME`) la base la resuelve `base_almacenamiento()` →
+    carpeta privada de la app (`FLET_APP_STORAGE_DATA`), que la UI comparte
+    con la hoja de compartir.
     Fallback: si la carpeta no existe y no se puede crear (permisos, disco),
-    se usa el directorio de trabajo actual — nunca se lanza una traza.
+    se usa el directorio de trabajo actual - nunca se lanza una traza.
     """
-    documentos = Path.home() / "Documents"
+    documentos = base_almacenamiento() / "Documents"
     try:
         documentos.mkdir(parents=True, exist_ok=True)
         return documentos
@@ -163,6 +167,7 @@ class TimeTrackerApp:
             on_abrir=self._abrir_sesion,
             on_eliminar=self._eliminar_sesion,
             on_informes=lambda: self.page.navigate(logica.RUTA_INFORMES),
+            page=self.page,
         )
 
     def _vista_sesion(self, sesion: Session, ahora: datetime) -> ft.View:
@@ -200,6 +205,7 @@ class TimeTrackerApp:
             on_detener=self._detener,
             on_terminar_sesion=lambda: self._terminar_sesion(sid),
             on_volver=self._volver_inicio,
+            page=self.page,
         )
 
     def _vista_informe(self, ahora: datetime) -> ft.View:
@@ -218,6 +224,7 @@ class TimeTrackerApp:
             on_tarea=self._informe_tarea,
             on_exportar=self._informe_exportar,
             on_volver=self._volver_inicio,
+            page=self.page,
         )
 
     def _snapshot_informe(
@@ -436,6 +443,12 @@ class TimeTrackerApp:
         a propósito: es una app de escritorio monousuario y así el botón
         funciona igual en todas las plataformas. Si el disco no permite
         escribir → snack genérico.
+
+        Fase 5 / riesgo 2-B: en Android/iOS (sin `~/Documents` visible y sin
+        FilePicker) el fichero se escribe en la carpeta privada de la app y,
+        en cuanto existe, se abre la **hoja de compartir** nativa
+        (`share_plus`): elegir destino es tarea del SO, no de la app.
+        En escritorio se conserva el snack `CSV guardado en …` sin cambios.
         """
         try:
             informe, sesiones, tareas = self._snapshot_informe(utc_now())
@@ -449,7 +462,29 @@ class TimeTrackerApp:
         except Exception as exc:  # errores de disco → snack genérico
             self._mostrar_error(exc)
             return
-        self._mostrar_mensaje(f"CSV guardado en {ruta}")
+        if theme.es_movil():
+            # `share_files` es una API async → `page.run_task` (no bloquea
+            # el handler); la hoja ya es el feedback de "guardado".
+            self.page.run_task(self._compartir_csv, ruta)
+        else:
+            self._mostrar_mensaje(f"CSV guardado en {ruta}")
+
+    async def _compartir_csv(self, ruta: Path) -> None:
+        """Hoja de compartir de Android/iOS para el CSV recién escrito.
+
+        `ft.Share()` se auto-registra contra la página actual; share_plus
+        copia el fichero a su caché y lo entrega al FileProvider de la app,
+        así que basta con que exista en la carpeta privada (`destino_csv`).
+        Si la hoja no puede abrirse → se cae al mismo snack de escritorio
+        (el CSV sí quedó escrito; jamás una traza en pantalla).
+        """
+        try:
+            await ft.Share().share_files(
+                [ft.ShareFile.from_path(str(ruta))],
+                title="Informe CSV",
+            )
+        except Exception:
+            self._mostrar_mensaje(f"CSV guardado en {ruta}")
 
     # ------------------------------------------------------------- cronómetro
 
